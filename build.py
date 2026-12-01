@@ -1104,7 +1104,7 @@ def main():
     # Trending: the latest real news (Manipur > Northeast > India > World) read from publishers' feeds at
     # build time; the workflow rebuilds every 3 hours. Any failure keeps the last good list or the old box.
     ctx['news'] = None
-    if os.environ.get('TRENDING', '1') != '0':
+    if os.environ.get('TRENDING', '0') != '0':  # default off: no external outlet headlines ahead of AdSense review
         try:
             import trending as trending_feed
             ctx['news'] = trending_feed.get_trending()
