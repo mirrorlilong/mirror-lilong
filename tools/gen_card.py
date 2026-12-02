@@ -106,19 +106,27 @@ def card(fn, headline, label, state):
     d.polygon([(0,band_top(0)+8),(150,band_top(150)+2),(95,band_bot(95)),(0,band_bot(0))], fill=GRAY)
     d.polygon([(0,band_top(0)+26),(60,band_top(60)+22),(20,band_bot(20)),(0,band_bot(0))], fill=WHITE)
     d.polygon([(1105,band_top(1105)-2),(1200,band_top(1200)),(1200,band_bot(1200)),(1145,band_bot(1145))], fill=GRAY)
-    # band content row: logo | pin+label | globe+domain
+    # band content row: logo | pin+label | globe+domain (measured, centered, shrunk to fit)
     lh = 54
     lw = int(LOGO.width * lh / LOGO.height)
-    x = 250
+    lsize, dsize = 32, 28
+    while True:
+        lf = ImageFont.truetype(fb, lsize)
+        df = ImageFont.truetype(fs, dsize)
+        total = (lw + 28 + 26 + 40 + d.textlength(label.upper(), font=lf)
+                 + 28 + 24 + 38 + d.textlength("mirrorlilong.com", font=df))
+        if total <= W - 200 or lsize <= 22:
+            break
+        lsize -= 2; dsize -= 2
+    x = max(120, (W - total) / 2)
     cy = (band_top(x+lw/2) + band_bot(x+lw/2)) / 2
-    im.paste(LOGO.resize((lw, lh)), (x, int(cy - lh/2)))
+    im.paste(LOGO.resize((lw, lh)), (int(x), int(cy - lh/2)))
     x += lw + 28
     cy = (band_top(x) + band_bot(x)) / 2
     d.line([(x, cy-26),(x, cy+26)], fill=(150,150,150), width=2)
     x += 26
     cy = (band_top(x+16) + band_bot(x+16)) / 2
     draw_pin(d, x+16, cy-6, 13, PIN)
-    lf = ImageFont.truetype(fb, 32)
     d.text((x+40, cy-22), label.upper(), font=lf, fill=BLACK)
     x += 40 + d.textlength(label.upper(), font=lf) + 28
     cy = (band_top(x) + band_bot(x)) / 2
@@ -126,7 +134,6 @@ def card(fn, headline, label, state):
     x += 24
     cy = (band_top(x+14) + band_bot(x+14)) / 2
     draw_globe(d, x+14, cy, 14, BLACK)
-    df = ImageFont.truetype(fs, 28)
     d.text((x+38, cy-17), "mirrorlilong.com", font=df, fill=BLACK)
     im.save(fn)
 
