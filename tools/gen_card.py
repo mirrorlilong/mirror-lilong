@@ -85,14 +85,17 @@ def card(fn, headline, label, state):
     d.polygon([(1200,0),(980,0),(1200,260)], fill=DRED2)
     d.polygon([(1040,0),(1200,0),(1200,120)], fill=DRED)
     d.polygon([(1200,675),(860,675),(1200,430)], fill=DRED2)
-    # map right
-    draw_map(im, state, (880, 120, 1165, 480))
+    # map right (skipped for national/India stories)
+    has_map = state in STATES
+    if has_map:
+        draw_map(im, state, (880, 120, 1165, 480))
     # headline top-left
     d = ImageDraw.Draw(im)
+    maxw = 800 if has_map else 1060
     size = 68
     while size > 26:
         f = ImageFont.truetype(fb, size)
-        lines = wrap(d, headline, f, 800)
+        lines = wrap(d, headline, f, maxw)
         if len(lines) <= 6 and len(lines)*int(size*1.22) <= 430: break
         size -= 2
     y = 95
