@@ -523,6 +523,28 @@ def ticker(stories, n=7, hours=24):
     hot = [s for s in stories if s.get('breaking') and fresh(s)]
     return (hot + [s for s in stories if s not in hot])[:n]
 
+def desk_row(stories, ctx, n=4, hours=36):
+    """'From the Mirror Lilong desk' row: the newest desk stories, topped up with the newest
+    stories, leaving out the lead, the hero slider and the Top Stories list so the row never
+    repeats a headline that is already on the page.
+    A story flagged `desk` by hand drops out once it is `hours` old instead of pinning the row;
+    if the news is quiet the cut-off is dropped rather than leaving the row short."""
+    now = ctx.get('now') or datetime.datetime.now(datetime.timezone.utc)
+    taken = [ctx['lead']] + list(ctx.get('slides') or []) + list(ctx.get('top') or [])
+    def fresh(s):
+        try:
+            d = s['dt']
+            if d.tzinfo is None:
+                d = d.replace(tzinfo=IST)
+            return (now - d).total_seconds() <= hours * 3600
+        except Exception:
+            return False
+    pool = [s for s in stories if s not in taken]
+    picked = [s for s in pool if s.get('desk') and fresh(s)][:n]
+    picked += [s for s in pool if s not in picked and fresh(s)][:n - len(picked)]
+    picked += [s for s in pool if s not in picked][:n - len(picked)]
+    return picked[:n]
+
 def build_index(stories, ctx):
     lead = ctx['lead']
     slides = ctx.get('slides') or [lead]
@@ -545,7 +567,7 @@ def build_index(stories, ctx):
     else:
         leadhtml = sl[0].replace(' ls-slide" role="group" aria-roledescription="slide" aria-label="1 of 1"', '"')
     top = ''.join('<li><a href="%s"><span class="kicker">%s</span>%s</a></li>' % (url(s), s['cat'], esc(s['title'])) for s in ctx['top'])
-    desk = [s for s in stories if s.get('desk') and s is not lead][:4]
+    desk = desk_row(stories, ctx, 4)  # newest desk stories, aged out rather than pinned (see desk_row)
     parts = ['<div class="hero-grid">%s<aside class="top-list"><h2 class="sec-title"><span>Top Stories</span></h2><ul>%s</ul></aside></div>' % (leadhtml, top)]
     if desk:
         parts.append('<section class="block desk-block">%s<div class="grid g4">%s</div></section>' % (sec_title('From the Mirror Lilong desk'), ''.join(card(s) for s in desk)))

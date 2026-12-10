@@ -23,7 +23,7 @@ The Mirror Lilong news website: news from Lilong, Manipur and the Northeast.
 | `facebook`, `sources` | "Read on Facebook" link and source links |
 | `lead` | Big story at the top of the home page (newest one wins; else the newest story) |
 | `breaking`, `top`, `trending` | Show in the ticker / Top Stories / Trending (topped up with the newest stories) |
-| `desk` | Mirror Lilong's own story (red badge, "From the Mirror Lilong desk") |
+| `desk` | Mirror Lilong's own story (red badge). The "From the Mirror Lilong desk" row fills itself: newest desk stories first, then the newest stories, and nothing older than 36 hours, so the row can't be pinned by an old flag |
 | `video` | Play icon, and listed on the Videos page |
 | `hidden` | Keeps the story off the site |
 
