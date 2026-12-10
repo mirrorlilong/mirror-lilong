@@ -507,6 +507,22 @@ def flagged(stories, flag, n, exclude=()):
         lst += [s for s in stories if s not in lst and s not in exclude][:n - len(lst)]
     return lst
 
+def ticker(stories, n=7, hours=24):
+    """Breaking strip: stories flagged breaking in the last `hours` first, then the newest stories.
+    The strip has to carry current headlines on every build, so it never waits on someone
+    setting the breaking flag: a story flagged long ago drops out once it is `hours` old."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    def fresh(s):
+        try:
+            d = s['dt']
+            if d.tzinfo is None:
+                d = d.replace(tzinfo=IST)
+            return (now - d).total_seconds() <= hours * 3600
+        except Exception:
+            return False
+    hot = [s for s in stories if s.get('breaking') and fresh(s)]
+    return (hot + [s for s in stories if s not in hot])[:n]
+
 def build_index(stories, ctx):
     lead = ctx['lead']
     slides = ctx.get('slides') or [lead]
@@ -1097,7 +1113,7 @@ def main():
     lead = slides[0]
     ctx = dict(today=now.strftime('%A, ') + str(now.day) + now.strftime(' %B %Y'), year=now.year, lead=lead, slides=slides)
     ctx['top'] = flagged(stories, 'top', 5)  # 5 newest Top-Story-flagged stories, even if also in the slider
-    ctx['tick'] = flagged(stories, 'breaking', 7)
+    ctx['tick'] = ticker(stories, 7)  # Breaking strip: recent breaking flags + newest stories, never stale
     ctx['now'] = datetime.datetime.now(datetime.timezone.utc)
     # Admin-flagged Trending posts show only for 12 hours after their publish time (Hemat, 4 Nov 2026)
     def _fresh12(s):
