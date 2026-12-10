@@ -172,10 +172,10 @@ time{color:var(--mute);font-size:12.5px}
 .art-body a{color:var(--red);text-decoration:underline}
 
 /* homepage lead slider (5 stories, auto-swipe + finger swipe) */
-.lead-slider{position:relative;min-width:0;background:#111}
+.lead-slider{position:relative;min-width:0;background:#111;overflow:hidden}
 .ls-track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .ls-track::-webkit-scrollbar{display:none}
-.ls-slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column}
+.ls-slide{position:relative;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column}
 .ls-slide>a{display:flex;flex-direction:column;flex:1 1 auto}
 .ls-slide .lead-body{flex:1 1 auto}
 .lead h2{font-size:24px;line-height:1.2;margin:6px 0 8px;font-weight:800}
