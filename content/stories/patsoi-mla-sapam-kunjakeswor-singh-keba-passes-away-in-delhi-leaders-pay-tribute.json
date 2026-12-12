@@ -21,7 +21,7 @@
     }
   ],
   "author": "Mirror Lilong Desk",
-  "lead": true,
+  "lead": false,
   "breaking": true,
   "top": true,
   "trending": true,
