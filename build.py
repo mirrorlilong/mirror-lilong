@@ -687,7 +687,9 @@ def build_info(ctx):
         '<li><a href="india.html">India</a> and <a href="world.html">World</a>: the national and international news our readers follow</li><li><a href="sports.html">Sports</a> and <a href="entertainment.html">Entertainment</a></li>'
         '<li><a href="videos.html">Videos</a>: interviews, podcasts and ground reports</li></ul>'
         '<h2>Our mission</h2><p>We want people in Lilong and Manipur to have quick, clear and fair news about their own community, in one place. We aim to be accurate, to be fair to everyone in a story, and to correct mistakes when we make them.</p>'
-        '<h2>How our stories work</h2><p>Stories marked <b>Mirror Lilong</b> are reported by the Mirror Lilong desk. Other stories are short summaries written by us, and each one links to the publisher that first reported it. Photos are credited on each story.</p>'
+        '<h2>How our stories work</h2><p>We report and write our own copy. Every story here is written by the Mirror Lilong desk: we check the facts against official statements, documents and more than one source, and we name the outlets we drew on at the end of each story, with links, so readers can go to the original reporting themselves.</p>'
+        '<p>Where a story rests on another publisher&rsquo;s reporting, we credit them and link to them. Where it comes from our own reporting in Lilong, Thoubal and the districts, we say so. We do not copy other outlets&rsquo; articles, and we do not republish their photographs; pictures are ours or credited on the story.</p>'
+        '<p>When we get something wrong, we correct it on the story and say what changed. If you spot an error, email <a href="mailto:mirrorlilong@gmail.com">mirrorlilong@gmail.com</a> or use our <a href="contact.html">Contact</a> page.</p>'
         '<h2>Who we are</h2><p>Mirror Lilong is run by the Mirror Lilong team. Our Facebook community has grown to around 194,000 followers, and we also share news and videos on Instagram and YouTube.</p>'
         '<p>Have a story, a correction or a question? See our <a href="contact.html">Contact</a> page.</p>')
     contact = (
