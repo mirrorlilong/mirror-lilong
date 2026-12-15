@@ -290,6 +290,13 @@ def fdate(s):
         return d.strftime('%d %b %Y')
     return d.strftime('%d %b %Y') + ', ' + d.strftime('%I:%M %p').lstrip('0') + ' IST'
 def iso(s): return s['dt'].strftime('%Y-%m-%d')
+def fupd(s):
+    """'Updated ...' marker for a story revised after it was published; empty when it has not been."""
+    u = parse_date(s.get('updated') or s.get('modified'))
+    if not u or u <= s['dt']:
+        return ''
+    return '<span class="upd" style="margin-left:.6em;color:#6b7280;font-size:.92em">Updated %s</span>' % (
+        u.strftime('%d %b %Y') + ', ' + u.strftime('%I:%M %p').lstrip('0') + ' IST')
 def url(s): return s.get('_page') or 'news-%s.html' % s['slug']
 def ext(u, label): return '<a href="%s" target="_blank" rel="noopener">%s</a>' % (esc(u), label)
 def badge(s): return '<span class="desk">Mirror Lilong</span>' if s.get('desk') else ''
@@ -666,9 +673,9 @@ def build_article(stories, s, ctx):
         by = '<a class="by-w" href="%s">%s<span>By %s</span></a>' % (wurl(s['w']), avatar(s['w'], 's'), esc(s['w']['name']))
     dek = '<p class="art-dek">%s</p>' % esc(s['summary']) if s['summary'] else ''
     main = ('<div class="two-col article-wrap"><article class="article"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> &rsaquo; <a href="%s">%s</a></nav>'
-          '<h1>%s</h1>%s<div class="art-meta"><span class="by">%s</span>%s<time datetime="%s">%s</time></div>%s%s'
+          '<h1>%s</h1>%s<div class="art-meta"><span class="by">%s</span>%s<time datetime="%s">%s</time>%s</div>%s%s'
           '<div class="art-body">%s</div>%s%s<p class="back"><a href="index.html">&lsaquo; Back to home</a></p></article>'
-          '<aside class="col-side">%s%s</aside></div>%s') % (s['cat'].lower() + '.html', s['cat'], esc(s['title']), dek, by, badge(s), iso(s), fdate(s), share_bar(s, 'top'), fig,
+          '<aside class="col-side">%s%s</aside></div>%s') % (s['cat'].lower() + '.html', s['cat'], esc(s['title']), dek, by, badge(s), iso(s), fdate(s), fupd(s), share_bar(s, 'top'), fig,
           article_body(s), srcs + author_box(s.get('w')), share_bar(s, 'end'), trending(ctx, s), follow_box(), rel)
     return page('%s | Mirror Lilong' % s['title'], s['summary'] or s['title'], s['cat'], main, ctx, s['img'],
                 og_type='article', head=article_head(s, url(s), news=True))
@@ -1142,8 +1149,12 @@ def main():
     lead = slides[0]
     ctx = dict(today=now.strftime('%A, ') + str(now.day) + now.strftime(' %B %Y'), year=now.year, lead=lead, slides=slides)
     ctx['top'] = flagged(stories, 'top', 5)  # 5 newest Top-Story-flagged stories, even if also in the slider
-    # A story flagged "pin": true always keeps a slot in the Top Stories list, after the five newest.
-    ctx['top'] += [s for s in stories if s.get('pin') and s not in ctx['top']]
+    # "pin_until" (a date/time) keeps one extra slot in the Top Stories list, after the five newest,
+    # and it lapses on its own: a bare "pin" flag does nothing, so a forgotten flag cannot freeze the box.
+    def _pinned(x):
+        u = parse_date(x.get('pin_until'))
+        return bool(u) and u > datetime.datetime.now(IST)
+    ctx['top'] += [s for s in stories if _pinned(s) and s not in ctx['top']]
     ctx['tick'] = ticker(stories, 7)  # Breaking strip: recent breaking flags + newest stories, never stale
     ctx['now'] = datetime.datetime.now(datetime.timezone.utc)
     # Admin-flagged Trending posts show only for 12 hours after their publish time (Hemat, 4 Nov 2026)
