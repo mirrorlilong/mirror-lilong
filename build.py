@@ -1142,6 +1142,8 @@ def main():
     lead = slides[0]
     ctx = dict(today=now.strftime('%A, ') + str(now.day) + now.strftime(' %B %Y'), year=now.year, lead=lead, slides=slides)
     ctx['top'] = flagged(stories, 'top', 5)  # 5 newest Top-Story-flagged stories, even if also in the slider
+    # A story flagged "pin": true always keeps a slot in the Top Stories list, after the five newest.
+    ctx['top'] += [s for s in stories if s.get('pin') and s not in ctx['top']]
     ctx['tick'] = ticker(stories, 7)  # Breaking strip: recent breaking flags + newest stories, never stale
     ctx['now'] = datetime.datetime.now(datetime.timezone.utc)
     # Admin-flagged Trending posts show only for 12 hours after their publish time (Hemat, 4 Nov 2026)
