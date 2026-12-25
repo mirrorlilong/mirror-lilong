@@ -1,0 +1,30 @@
+{
+  "title": "IT Ministry opens online safety consultation with proposals on VPNs, algorithms and messaging",
+  "date": "2026-12-25T07:05",
+  "category": "India",
+  "summary": "MeitY's online safety consultation paper floats an opt-out from algorithmic feeds, algorithm audits, VPN provider registration, user verification and interoperability for messaging apps, and asks whether the IT Act needs replacing; comments close on January 31.",
+  "image": "/static/img/hc-meity-online-safety-consultation-vpn-registration-interoperability.png",
+  "image_credit": "Mirror Lilong",
+  "lead": false,
+  "breaking": false,
+  "top": false,
+  "trending": false,
+  "desk": false,
+  "video": false,
+  "hidden": false,
+  "sources": [
+    {
+      "name": "The Hindu",
+      "url": "https://www.thehindu.com/sci-tech/technology/it-ministry-publishes-online-safety-consultation-paper-mooting-vpn-registration-whatsapp-interoperability/article71853571.ece"
+    },
+    {
+      "name": "The Indian Express",
+      "url": "https://indianexpress.com/article/business/india-online-safety-consultation-opt-out-social-media-algorithms-vpn-clickbait-11019893/"
+    },
+    {
+      "name": "MyGov (consultation page)",
+      "url": "https://innovateindia.mygov.in/online-safety/"
+    }
+  ],
+  "body": "New Delhi, Dec 24: The Union IT Ministry published a consultation paper on online safety on Thursday that floats an opt-out from algorithmic feeds, periodic audits of the algorithms platforms use, mandatory registration for VPN providers, user verification and interoperability between messaging apps, and criminal proceedings in some online harm cases. Comments are due by January 31.\n\nThe ministry's presentation runs to about 50 pages and argues that existing law does not protect citizens adequately. It proposes a grievance system split between the Centre and the states, and asks whether the Information Technology Act, 2000 needs to be overhauled altogether. The background material posted with it runs to more than 2,000 pages.\n\nUnion IT Minister Ashwini Vaishnaw said platforms need to act faster in most cases and state governments need more power to act when illegalities occur.\n\n## What is on the table\n\nThe list is wide: child sexual abuse material, deepfakes of women, cyber bullying, doxxing, clickbait, spurious advertising, unauthorised bots, and competition questions around messaging apps. The practical proposals are the ones to watch, because each would change how ordinary users experience the internet:\n\n- users could opt out of algorithmic recommendations, with platforms required to audit their algorithms and investigate misinformation and clickbait;\n- certain categories of harmful content would have to come down immediately;\n- VPN providers might have to register;\n- messaging services might have to verify users and allow interoperability, so that a user on one app can message a user on another.\n\nThe consultation comes amid a rise in AI-generated explicit deepfakes of women and in financial fraud, including digital arrest scams aimed at older people.\n\n## What it means in Manipur\n\nTwo of the proposals land differently in this state. VPN registration would touch every user who relies on a tunnel to stay online during the internet suspensions Manipur has seen repeatedly since May 2023, when a shutdown is in force and a VPN is the only way back on. Interoperability would matter in a market where WhatsApp carries almost all personal and business messaging, and where small traders run orders through it.\n\nNothing is decided. This is a consultation, and the proposals can change or disappear before any rule is drafted.\n\n(Sources: The Hindu, The Indian Express, MyGov consultation page)"
+}
