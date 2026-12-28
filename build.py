@@ -1218,7 +1218,9 @@ def main():
         except Exception:
             return False
     _tf = [s for s in stories if s.get('trending') and _fresh12(s)][:8]
-    ctx['trend'] = _tf + [s for s in stories if s not in _tf and not s.get('trending')][:8 - len(_tf)]
+    # full ordered pool (flagged Trending first, then newest first): each page takes the first 6 that are
+    # not already on that page, so the box never empties just because the page used the newest stories
+    ctx['trend'] = _tf + [s for s in stories if s not in _tf and not s.get('trending')]
     ctx['trend_own'] = [s for s in stories if s.get('trending') and _fresh12(s)]  # switched to Trending AND under 12h old, newest first
     # Trending: the latest real news (Manipur > Northeast > India > World) read from publishers' feeds at
     # build time; the workflow rebuilds every 3 hours. Any failure keeps the last good list or the old box.
