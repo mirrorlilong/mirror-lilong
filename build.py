@@ -587,6 +587,9 @@ def build_index(stories, ctx):
     # the slider top-up, the Top Stories top-up, the Breaking strip, the section grids and Trending
     # each picked independently, so one fresh story could land in five places on the same page.
     used = {id(s) for s in list(slides) + list(ctx['top']) + list(desk)}
+    # One deliberate exception: the lead story in the Top Stories rail also leads its own section,
+    # so the biggest story of the day is where a reader looks for it as well as on the front rail.
+    allow = ctx['top'][0] if ctx.get('top') else None
     parts = ['<div class="hero-grid">%s<aside class="top-list"><h2 class="sec-title"><span>Top Stories</span></h2><ul>%s</ul></aside></div>' % (leadhtml, top)]
     if desk:
         parts.append('<section class="block desk-block">%s<div class="grid g4">%s</div></section>' % (sec_title('From the Mirror Lilong desk'), ''.join(card(s) for s in desk)))
@@ -595,7 +598,7 @@ def build_index(stories, ctx):
         allc = bycat(stories, c)
         if not allc:
             continue
-        lst = [s for s in allc if id(s) not in used]
+        lst = [s for s in allc if id(s) not in used or s is allow]
         if not lst:  # section would be empty: fall back to the old exclusions rather than repeat the page
             lst = [s for s in allc if s is not lead and s not in desk] or allc
         if c == 'Manipur':
@@ -1195,11 +1198,34 @@ def main():
         if s['w']:
             s['w'].setdefault('news', []).append(s)
     now = datetime.datetime.now(IST)
-    slides = flagged(stories, 'lead', 5)  # homepage slider: 5 newest lead stories, topped up with newest others
+    # Homepage slider: the lead-flagged stories only, newest first. It used to top itself up with the
+    # newest stories of any flag, which quietly parked the day's biggest story behind a carousel dot.
+    # If nothing is flagged, the newest story carries the hero alone.
+    slides = [s for s in stories if s.get('lead')][:5] or stories[:1]
     lead = slides[0]
     ctx = dict(today=now.strftime('%A, ') + str(now.day) + now.strftime(' %B %Y'), year=now.year, lead=lead, slides=slides)
-    # 5 newest Top-Story-flagged stories, never one already in the slider (no story twice on the page)
-    ctx['top'] = flagged(stories, 'top', 5, exclude=slides)
+    # Top Stories: newest top-flagged first, at most two from any one section, so the rail reads like a
+    # front page instead of five stories from the same section; never one already in the slider.
+    _cands = [s for s in stories if s.get('top') and s not in slides]
+    def _hot(s):
+        # a breaking flag only leads the rail while it is fresh: a stale flag must not outrank today's news
+        try:
+            d = s['dt']
+            if d.tzinfo is None:
+                d = d.replace(tzinfo=IST)
+            return (now - d).total_seconds() <= 24 * 3600
+        except Exception:
+            return False
+    _cands.sort(key=lambda s: 0 if (s.get('breaking') and _hot(s)) else 1)  # stable: newest first within each group
+    _top, _per = [], {}
+    for s in _cands:
+        if len(_top) >= 5:
+            break
+        if _per.get(s['cat'], 0) >= 2:
+            continue
+        _top.append(s)
+        _per[s['cat']] = _per.get(s['cat'], 0) + 1
+    ctx['top'] = _top
     # "pin_until" (a date/time) keeps one extra slot in the Top Stories list, after the five newest,
     # and it lapses on its own: a bare "pin" flag does nothing, so a forgotten flag cannot freeze the box.
     def _pinned(x):
