@@ -471,13 +471,20 @@ def ago(iso_s, now):
     return txt, d.astimezone(IST).strftime('%d %b %Y, %H:%M IST')
 
 def trending(ctx, exclude=None, n=6):
+    if exclude is None:
+        ex = set()
+    elif isinstance(exclude, (list, tuple, set)):
+        ex = {id(x) for x in exclude}
+    else:
+        ex = {id(exclude)}
+    ex |= {id(x) for x in (ctx.get('tick') or [])}  # never repeat a headline already in the Breaking strip
     news = ctx.get('news')
     if news and news.get('items'):
         # Mirror Lilong's own stories switched to Trending in the admin come first (newest first),
         # then live news from publishers' feeds (trending.py), Manipur first, then Northeast, India, World
         now = ctx['now']
         rows = ''
-        own = [s for s in ctx.get('trend_own', []) if s is not exclude][:4]
+        own = [s for s in ctx.get('trend_own', []) if id(s) not in ex][:4]
         for s in own:
             when, full = ago(s['dt'].isoformat(), now)
             rows += ('<li class="tn-item tn-own tn-%s"><a href="%s"><span class="tn-img"><img src="%s" alt="" loading="lazy" decoding="async" width="120" height="80"></span>'
@@ -497,7 +504,7 @@ def trending(ctx, exclude=None, n=6):
         except Exception:
             pass
         return '<section class="trending tnews" aria-label="Trending news">%s%s<ol class="tn-list">%s</ol></section>' % (sec_title('Trending'), upd, rows)
-    lst = [s for s in ctx['trend'] if s is not exclude][:n]
+    lst = [s for s in ctx['trend'] if id(s) not in ex][:n]
     items = ''.join('<li><a href="%s"><span class="num">%d</span><span class="tt">%s</span></a></li>' % (url(s), i + 1, esc(s['title'])) for i, s in enumerate(lst))
     return '<section class="trending" aria-label="Trending">%s<ol>%s</ol></section>' % (sec_title('Trending'), items)
 
@@ -514,7 +521,7 @@ def flagged(stories, flag, n, exclude=()):
         lst += [s for s in stories if s not in lst and s not in exclude][:n - len(lst)]
     return lst
 
-def ticker(stories, n=7, hours=24):
+def ticker(stories, n=7, hours=24, exclude=()):
     """Breaking strip: stories flagged breaking in the last `hours` first, then the newest stories.
     The strip has to carry current headlines on every build, so it never waits on someone
     setting the breaking flag: a story flagged long ago drops out once it is `hours` old."""
@@ -527,8 +534,9 @@ def ticker(stories, n=7, hours=24):
             return (now - d).total_seconds() <= hours * 3600
         except Exception:
             return False
-    hot = [s for s in stories if s.get('breaking') and fresh(s)]
-    return (hot + [s for s in stories if s not in hot])[:n]
+    skip = {id(x) for x in exclude}
+    hot = [s for s in stories if s.get('breaking') and fresh(s) and id(s) not in skip]
+    return (hot + [s for s in stories if id(s) not in skip and s not in hot])[:n]
 
 def desk_row(stories, ctx, n=4, hours=36):
     """'From the Mirror Lilong desk' row: the newest desk stories, topped up with the newest
@@ -574,7 +582,11 @@ def build_index(stories, ctx):
     else:
         leadhtml = sl[0].replace(' ls-slide" role="group" aria-roledescription="slide" aria-label="1 of 1"', '"')
     top = ''.join('<li><a href="%s"><span class="kicker">%s</span>%s</a></li>' % (url(s), s['cat'], esc(s['title'])) for s in ctx['top'])
-    desk = desk_row(stories, ctx, 4)  # newest desk stories, aged out rather than pinned (see desk_row)
+    desk = ctx.get('desk') or desk_row(stories, ctx, 4)  # newest desk stories, aged out rather than pinned (see desk_row)
+    # Every homepage slot draws from one pool, and a story already placed is out of it. Before this,
+    # the slider top-up, the Top Stories top-up, the Breaking strip, the section grids and Trending
+    # each picked independently, so one fresh story could land in five places on the same page.
+    used = {id(s) for s in list(slides) + list(ctx['top']) + list(desk)}
     parts = ['<div class="hero-grid">%s<aside class="top-list"><h2 class="sec-title"><span>Top Stories</span></h2><ul>%s</ul></aside></div>' % (leadhtml, top)]
     if desk:
         parts.append('<section class="block desk-block">%s<div class="grid g4">%s</div></section>' % (sec_title('From the Mirror Lilong desk'), ''.join(card(s) for s in desk)))
@@ -583,16 +595,27 @@ def build_index(stories, ctx):
         allc = bycat(stories, c)
         if not allc:
             continue
-        lst = [s for s in allc if s is not lead and s not in desk] or allc
+        lst = [s for s in allc if id(s) not in used]
+        if not lst:  # section would be empty: fall back to the old exclusions rather than repeat the page
+            lst = [s for s in allc if s is not lead and s not in desk] or allc
         if c == 'Manipur':
+            shown = lst[:5]
             body = '<div class="grid g-feature">%s<div class="stack">%s</div></div>' % (card(lst[0], 'l', True), ''.join(card(s, 's') for s in lst[1:5]))
         else:
-            body = '<div class="grid %s">%s</div>' % ('g3' if len(lst) >= 3 else 'g2', ''.join(card(s) for s in lst[:3]))
+            shown = lst[:3]
+            body = '<div class="grid %s">%s</div>' % ('g3' if len(lst) >= 3 else 'g2', ''.join(card(s) for s in shown))
+        used.update(id(s) for s in shown)
         main_col.append('<section class="block">%s%s</section>' % (sec_title(c, c.lower() + '.html'), body))
         if len(main_col) == 2:
             main_col.append(AD_MIDDLE)  # middle ad slot (empty when no middle ad is on)
-    parts.append('<div class="two-col"><div class="col-main">%s</div><aside class="col-side">%s%s%s</aside></div>' % (''.join(main_col), weather_box(), trending(ctx), follow_box()))
-    return page('Mirror Lilong | Latest news from Lilong, Manipur and the Northeast', 'Mirror Lilong brings the latest news from Lilong, Manipur, the Northeast, India and the world.', 'Home', ''.join(parts), ctx, lead['img'], strip=weather_box(True))
+    # The Breaking strip and Trending are shared chrome, so they get a page-local view of the pool
+    # with everything already on this page taken out.
+    hctx = dict(ctx)
+    hctx['tick'] = ticker(stories, 7, exclude=[s for s in stories if id(s) in used])
+    hctx['trend'] = [s for s in ctx.get('trend') or [] if id(s) not in used]
+    hctx['trend_own'] = [s for s in ctx.get('trend_own') or [] if id(s) not in used]
+    parts.append('<div class="two-col"><div class="col-main">%s</div><aside class="col-side">%s%s%s</aside></div>' % (''.join(main_col), weather_box(), trending(hctx), follow_box()))
+    return page('Mirror Lilong | Latest news from Lilong, Manipur and the Northeast', 'Mirror Lilong brings the latest news from Lilong, Manipur, the Northeast, India and the world.', 'Home', ''.join(parts), hctx, lead['img'], strip=weather_box(True))
 
 def bycat(stories, c): return [s for s in stories if s['cat'] == c or s.get('also_in') == c]
 
@@ -611,21 +634,23 @@ def story_grid(lst):
 
 def build_state(stories, st, ctx):
     lst = bystate(stories, st)
+    pctx = dict(ctx); pctx['tick'] = ticker(stories, 7, exclude=lst)
     n = len(lst)
     body = story_grid(lst) if lst else ('<div class="empty-state"><p class="es-big">No stories from %s yet.</p><p>New stories will show up here as soon as they are posted. Meanwhile, catch up on <a href="northeast.html">all Northeast news</a>.</p></div>' % st)
     main = ('<nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> &rsaquo; <a href="northeast.html">Northeast</a> &rsaquo; %s</nav>'
             '<div class="cat-head cat-head-sub"><h1>%s</h1><p>%d %s</p></div>%s<div class="two-col"><div class="col-main">%s</div><aside class="col-side">%s%s%s</aside></div>') % (
-            st, st, n, 'story' if n == 1 else 'stories', state_chips(stories, st), body, weather_box(), trending(ctx), follow_box())
-    return page('%s News | Northeast | Mirror Lilong' % st, 'Latest news from %s on Mirror Lilong.' % st, 'Northeast', main, ctx, strip=weather_box(True))
+            st, st, n, 'story' if n == 1 else 'stories', state_chips(stories, st), body, weather_box(), trending(pctx, exclude=lst), follow_box())
+    return page('%s News | Northeast | Mirror Lilong' % st, 'Latest news from %s on Mirror Lilong.' % st, 'Northeast', main, pctx, strip=weather_box(True))
 
 def build_cat(stories, c, ctx):
     lst = bycat(stories, c)
+    pctx = dict(ctx); pctx['tick'] = ticker(stories, 7, exclude=lst)
     if c == 'Northeast':
         n = len(lst)
         body = story_grid(lst) if lst else '<p class="note">No stories in this section yet.</p>'
         main = '<div class="cat-head"><h1>%s</h1><p>%d %s</p></div>%s<div class="two-col"><div class="col-main">%s</div><aside class="col-side">%s%s%s</aside></div>' % (
-            c, n, 'story' if n == 1 else 'stories', state_chips(stories), body, weather_box(), trending(ctx), follow_box())
-        return page('%s News | Mirror Lilong' % c, 'Latest %s news from Mirror Lilong.' % c, c, main, ctx, strip=weather_box(True))
+            c, n, 'story' if n == 1 else 'stories', state_chips(stories), body, weather_box(), trending(pctx, exclude=lst), follow_box())
+        return page('%s News | Mirror Lilong' % c, 'Latest %s news from Mirror Lilong.' % c, c, main, pctx, strip=weather_box(True))
     if lst:
         first = '<div class="grid g-feature">%s<div class="stack">%s</div></div>' % (card(lst[0], 'l', True), ''.join(card(s, 's') for s in lst[1:4]))
         rest = '<div class="grid g3">%s</div>' % ''.join(card(s, 'm', True) for s in lst[4:]) if len(lst) > 4 else ''
@@ -633,8 +658,8 @@ def build_cat(stories, c, ctx):
         first, rest = '<p class="note">No stories in this section yet.</p>', ''
     n = len(lst)
     main = '<div class="cat-head"><h1>%s</h1><p>%d %s</p></div><div class="two-col"><div class="col-main">%s%s</div><aside class="col-side">%s%s</aside></div>' % (
-        c, n, 'story' if n == 1 else 'stories', first, rest, trending(ctx), follow_box())
-    return page('%s News | Mirror Lilong' % c, 'Latest %s news from Mirror Lilong.' % c, c, main, ctx)
+        c, n, 'story' if n == 1 else 'stories', first, rest, trending(pctx, exclude=lst), follow_box())
+    return page('%s News | Mirror Lilong' % c, 'Latest %s news from Mirror Lilong.' % c, c, main, pctx)
 
 def build_videos(stories, videos, ctx):
     tiles = ''
@@ -647,8 +672,10 @@ def build_videos(stories, videos, ctx):
         tiles += ('<article class="card card-m vid"><a href="%s" class="card-link" target="_blank" rel="noopener"><div class="thumb"><img src="%s" alt="" loading="lazy" width="1200" height="675"><span class="play" aria-hidden="true"></span></div>'
                   '<div class="card-body"><span class="kicker">Watch on %s</span><h3>%s</h3></div></a></article>') % (
                   esc(v['url']), esc(asset(v.get('image')) or 'img/lilong.jpg'), esc(v.get('where') or 'Facebook'), esc(v['title']))
-    main = '<div class="cat-head"><h1>Videos</h1><p>Interviews, ground reports and podcasts from Mirror Lilong</p></div><div class="two-col"><div class="col-main"><div class="grid g3">%s</div><p class="note">Videos play on Mirror Lilong\'s Facebook, YouTube and Instagram pages. Some thumbnails here are file photos.</p></div><aside class="col-side">%s%s</aside></div>' % (tiles, trending(ctx), follow_box())
-    return page('Videos | Mirror Lilong', 'Watch interviews, podcasts and ground reports from Mirror Lilong.', 'Videos', main, ctx)
+    vid = [s for s in stories if s.get('video')]
+    pctx = dict(ctx); pctx['tick'] = ticker(stories, 7, exclude=vid)
+    main = '<div class="cat-head"><h1>Videos</h1><p>Interviews, ground reports and podcasts from Mirror Lilong</p></div><div class="two-col"><div class="col-main"><div class="grid g3">%s</div><p class="note">Videos play on Mirror Lilong\'s Facebook, YouTube and Instagram pages. Some thumbnails here are file photos.</p></div><aside class="col-side">%s%s</aside></div>' % (tiles, trending(pctx, exclude=vid), follow_box())
+    return page('Videos | Mirror Lilong', 'Watch interviews, podcasts and ground reports from Mirror Lilong.', 'Videos', main, pctx)
 
 def build_article(stories, s, ctx):
     links = []
@@ -665,6 +692,8 @@ def build_article(stories, s, ctx):
     fig = '<figure class="art-fig%s"><img src="%s" alt="%s" width="%d" height="%d">%s</figure>' % (
         ' fbcard' if portrait else '', esc(s['full']), esc(s['title']), size[0], size[1], capt)
     related = [x for x in bycat(stories, s['cat']) if x is not s][:3]
+    # this page already carries the story and its "More from" row; keep both out of the strip and Trending
+    pctx = dict(ctx); pctx['tick'] = ticker(stories, 7, exclude=[s] + related)
     rel = '<section class="block">%s<div class="grid g3">%s</div></section>' % (sec_title('More from ' + s['cat'], s['cat'].lower() + '.html'), ''.join(card(x) for x in related)) if related else ''
     by = 'Mirror Lilong Desk' if s.get('desk') else 'Mirror Lilong News Desk'
     if s.get('author'):  # writer picked from the admin dropdown (Pages CMS "author"); empty keeps the desk name
@@ -676,8 +705,8 @@ def build_article(stories, s, ctx):
           '<h1>%s</h1>%s<div class="art-meta"><span class="by">%s</span>%s<time datetime="%s">%s</time>%s</div>%s%s'
           '<div class="art-body">%s</div>%s%s<p class="back"><a href="index.html">&lsaquo; Back to home</a></p></article>'
           '<aside class="col-side">%s%s</aside></div>%s') % (s['cat'].lower() + '.html', s['cat'], esc(s['title']), dek, by, badge(s), iso(s), fdate(s), fupd(s), share_bar(s, 'top'), fig,
-          article_body(s), srcs + author_box(s.get('w')), share_bar(s, 'end'), trending(ctx, s), follow_box(), rel)
-    return page('%s | Mirror Lilong' % s['title'], s['summary'] or s['title'], s['cat'], main, ctx, s['img'],
+          article_body(s), srcs + author_box(s.get('w')), share_bar(s, 'end'), trending(pctx, exclude=[s] + related), follow_box(), rel)
+    return page('%s | Mirror Lilong' % s['title'], s['summary'] or s['title'], s['cat'], main, pctx, s['img'],
                 og_type='article', head=article_head(s, url(s), news=True))
 
 # ---------- About / Contact / Privacy / Terms ----------
@@ -776,13 +805,15 @@ def build_search(ctx):
 def build_404(stories, ctx):
     """Branded 'page not found' page. GitHub Pages serves /404.html for any missing URL, at any depth,
     so main() turns every relative link/asset in it into a root path (see root_paths)."""
-    latest = ''.join(card(s, 'm', True) for s in stories[:6])
+    six = stories[:6]
+    pctx = dict(ctx); pctx['tick'] = ticker(stories, 7, exclude=six)
+    latest = ''.join(card(s, 'm', True) for s in six)
     main = ('<section class="e404"><p class="e404-code" aria-hidden="true">404</p><h1>Page not found</h1>'
             '<p class="e404-msg">The story you&rsquo;re looking for may have moved or been removed.</p>'
             '<form class="sr-form e404-form" action="/search" method="get" role="search"><input class="sr-input" type="search" name="q" placeholder="Search Mirror Lilong news" autocomplete="off" enterkeyhint="search" aria-label="Search news"><button type="submit">Search</button></form>'
             '<a class="e404-home" href="index.html">Go to homepage</a></section>'
             '%s<div class="grid g3">%s</div>') % (sec_title('Latest stories', 'index.html'), latest)
-    return page('Page not found | Mirror Lilong', 'This page could not be found on Mirror Lilong.', None, main, ctx,
+    return page('Page not found | Mirror Lilong', 'This page could not be found on Mirror Lilong.', None, main, pctx,
                 head='<meta name="robots" content="noindex">')
 
 def root_paths(text):
@@ -1167,7 +1198,8 @@ def main():
     slides = flagged(stories, 'lead', 5)  # homepage slider: 5 newest lead stories, topped up with newest others
     lead = slides[0]
     ctx = dict(today=now.strftime('%A, ') + str(now.day) + now.strftime(' %B %Y'), year=now.year, lead=lead, slides=slides)
-    ctx['top'] = flagged(stories, 'top', 5)  # 5 newest Top-Story-flagged stories, even if also in the slider
+    # 5 newest Top-Story-flagged stories, never one already in the slider (no story twice on the page)
+    ctx['top'] = flagged(stories, 'top', 5, exclude=slides)
     # "pin_until" (a date/time) keeps one extra slot in the Top Stories list, after the five newest,
     # and it lapses on its own: a bare "pin" flag does nothing, so a forgotten flag cannot freeze the box.
     def _pinned(x):
